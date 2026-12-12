@@ -1,0 +1,187 @@
+package com.soobr.lvimport.importing.web;
+
+import static com.soobr.lvimport.importing.TestWorkbook.row;
+import static com.soobr.lvimport.importing.TestWorkbook.workbook;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.soobr.lvimport.TestcontainersConfiguration;
+import com.soobr.lvimport.catalog.CleaningAreaTypeRepository;
+import com.soobr.lvimport.catalog.CleaningCategoryRepository;
+import com.soobr.lvimport.catalog.CleaningPerformanceTypeRepository;
+import com.soobr.lvimport.importing.job.ImportJob;
+import com.soobr.lvimport.importing.job.ImportJobRepository;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+// No @Transactional: each commit must run in its own transaction, as in production.
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class ImportControllerTest {
+
+	private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+	@Autowired
+	private MockMvcTester mvc;
+
+	@Autowired
+	private ImportJobRepository jobs;
+
+	@Autowired
+	private StringRedisTemplate redis;
+
+	@Autowired
+	private CleaningAreaTypeRepository areaTypes;
+
+	@Autowired
+	private CleaningCategoryRepository categories;
+
+	@Autowired
+	private CleaningPerformanceTypeRepository performanceTypes;
+
+	@BeforeEach
+	void startWithAnEmptyCatalog() {
+		performanceTypes.deleteAllInBatch();
+		categories.deleteAllInBatch();
+		areaTypes.deleteAllInBatch();
+	}
+
+	@Test
+	void uploadStoresTheFileByteForByteAsAValidJob() throws Exception {
+		byte[] xlsx = smallCatalog();
+
+		UUID id = upload(xlsx);
+
+		assertThat(mvc.get().uri("/api/imports/{id}", id)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+				{ "id": "%s", "fileName": "lv.xlsx", "status": "VALID", "importedAt": null }
+				""".formatted(id));
+		ImportJob job = jobs.findById(id).orElseThrow();
+		assertThat(job.content()).isEqualTo(xlsx);
+		assertThat(job.sha256())
+			.isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(xlsx)));
+	}
+
+	@Test
+	void anUploadExpiresAfter24Hours() {
+		UUID id = upload(smallCatalog());
+
+		assertThat(redis.getExpire("import-job:" + id))
+			.isBetween(Duration.ofHours(24).minusMinutes(1).toSeconds(), Duration.ofHours(24).toSeconds());
+	}
+
+	@Test
+	void commitImportsTheFileAndTheTreeShowsIt() {
+		UUID id = upload(smallCatalog());
+
+		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatusOk().bodyJson().isEqualTo("""
+				{ "areaTypes": 2, "categories": 2, "performanceTypes": 2 }
+				""");
+
+		assertThat(mvc.get().uri("/api/area-types")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+				[
+				  { "name": "Büro", "categories": [
+				    { "name": "Boden", "code": "BODEN", "sortOrder": 10, "performanceTypes": [
+				      { "name": "Staubsaugen", "cleaningSchedule": "WEEKLY", "active": true, "estimatedDurationMinutes": 15 }
+				    ] }
+				  ] },
+				  { "name": "Küche", "categories": [
+				    { "name": "Geschirr", "code": null, "sortOrder": null, "performanceTypes": [
+				      { "name": "Spülmaschine leeren", "cleaningSchedule": "DAILY", "active": true, "estimatedDurationMinutes": 10 }
+				    ] }
+				  ] }
+				]
+				""");
+		assertThat(mvc.get().uri("/api/imports/{id}", id)).bodyJson().extractingPath("$.status").isEqualTo("IMPORTED");
+	}
+
+	@Test
+	void aSecondImportReplacesTheWholeCatalog() {
+		commit(upload(smallCatalog()));
+
+		// Büro again: the old rows are deleted before the new ones are inserted, so the unique names don't clash.
+		commit(upload(workbook()
+			.sheet("Area Types", row("name"), row("Archiv"), row("Büro"))
+			.sheet("Categories", row("name", "cleaning_area_type"), row("Regale", "Archiv"))
+			.sheet("Performance Types", row("name", "cleaning_category"), row("Abstauben", "Regale"))
+			.bytes()));
+
+		assertThat(mvc.get().uri("/api/area-types")).bodyJson()
+			.extractingPath("$[*].name").asArray().containsExactly("Archiv", "Büro");
+	}
+
+	@Test
+	void aFailedCommitKeepsTheOldCatalogAndLeavesTheJobValid() {
+		commit(upload(smallCatalog()));
+		// Nothing is validated yet, so the unique index on the name is what stops this file.
+		UUID id = upload(workbook()
+			.sheet("Area Types", row("name"), row("Archiv"), row("ARCHIV"))
+			.sheet("Categories", row("name", "cleaning_area_type"))
+			.sheet("Performance Types", row("name", "cleaning_category"))
+			.bytes());
+
+		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasFailed();
+
+		assertThat(mvc.get().uri("/api/area-types")).bodyJson()
+			.extractingPath("$[*].name").asArray().containsExactly("Büro", "Küche");
+		assertThat(mvc.get().uri("/api/imports/{id}", id)).bodyJson().extractingPath("$.status").isEqualTo("VALID");
+	}
+
+	@Test
+	void aFileWithErrorsIsNotImported() {
+		commit(upload(smallCatalog()));
+		UUID id = upload(workbook().sheet("Area Types", row("name"), row("Archiv")).bytes());
+
+		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatus(HttpStatus.CONFLICT)
+			.bodyJson().extractingPath("$.detail").isEqualTo(
+					"The file can't be imported: Sheet \"Categories\" not found. Sheets in this file: Area Types.");
+		assertThat(mvc.get().uri("/api/area-types")).bodyJson()
+			.extractingPath("$[*].name").asArray().containsExactly("Büro", "Küche");
+	}
+
+	@Test
+	void committingAnUnknownJobGivesNotFound() {
+		assertThat(mvc.post().uri("/api/imports/{id}/commit", UUID.randomUUID())).hasStatus(HttpStatus.NOT_FOUND);
+	}
+
+	private UUID upload(byte[] xlsx) {
+		MvcTestResult result = mvc.post().uri("/api/imports").multipart()
+			.file(new MockMultipartFile("file", "lv.xlsx", XLSX, xlsx))
+			.exchange();
+		assertThat(result).hasStatus(HttpStatus.CREATED);
+		String location = result.getResponse().getHeader(HttpHeaders.LOCATION);
+		return UUID.fromString(location.substring("/api/imports/".length()));
+	}
+
+	private void commit(UUID id) {
+		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatusOk();
+	}
+
+	// Küche is referenced as "küche": references match ignoring case.
+	private static byte[] smallCatalog() {
+		return workbook()
+			.sheet("Area Types", row("name"), row("Büro"), row("Küche"))
+			.sheet("Categories", row("name", "code", "sort_order", "cleaning_area_type"),
+					row("Boden", "BODEN", 10, "Büro"),
+					row("Geschirr", null, null, "küche"))
+			.sheet("Performance Types",
+					row("name", "cleaning_category", "cleaning_schedule", "active", "estimated_duration_minutes"),
+					row("Staubsaugen", "Boden", "WEEKLY", true, 15),
+					row("Spülmaschine leeren", "Geschirr", "DAILY", true, 10))
+			.bytes();
+	}
+
+}

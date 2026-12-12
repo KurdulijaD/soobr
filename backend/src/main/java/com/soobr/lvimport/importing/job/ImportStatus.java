@@ -4,8 +4,6 @@ public enum ImportStatus {
 
 	VALID,
 	INVALID,
-	IMPORTED,
-	SUPERSEDED,
-	FAILED
+	IMPORTED
 
 }

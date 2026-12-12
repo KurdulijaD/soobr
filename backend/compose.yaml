@@ -1,4 +1,4 @@
-name: lvimport
+name: lvimport-dev
 
 services:
   postgres:

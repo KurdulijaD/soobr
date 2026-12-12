@@ -9,6 +9,6 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
-  mvc:
-    problemdetails:
-      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB

@@ -8,6 +8,7 @@ import static java.util.Comparator.comparing;
 import com.soobr.lvimport.catalog.CatalogService;
 import com.soobr.lvimport.importing.job.ImportJob;
 import com.soobr.lvimport.importing.job.ImportJobRepository;
+import com.soobr.lvimport.importing.job.ImportStatus;
 import com.soobr.lvimport.importing.parse.RawWorkbook;
 import com.soobr.lvimport.importing.parse.XlsxImportParser;
 import com.soobr.lvimport.importing.report.Issue;
@@ -52,10 +53,26 @@ public class ImportService {
 					"Import job " + id + " does not exist or has expired."));
 	}
 
+	public CommitResult commit(UUID id) {
+		if (!jobs.claim(id)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "This file is being imported right now.");
+		}
+		try {
+			return importJob(id);
+		}
+		finally {
+			jobs.release(id);
+		}
+	}
+
 	// Postgres and Redis can't commit together, so the job is marked IMPORTED only after the catalog transaction has committed.
 	// If the import fails, the job stays VALID and can be tried again.
-	public CommitResult commit(UUID id) {
+	private CommitResult importJob(UUID id) {
 		ImportJob job = job(id);
+		if (job.status() == ImportStatus.IMPORTED) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "This file is already imported.");
+		}
+
 		ValidationResult result = validator.validate(parser.parse(job.content()));
 		List<Issue> errors = result.errors();
 		if (!errors.isEmpty()) {

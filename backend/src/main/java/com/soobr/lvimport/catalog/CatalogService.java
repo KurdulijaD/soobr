@@ -48,6 +48,8 @@ public class CatalogService {
 	@Transactional
 	public void replaceCatalog(List<AreaTypeRow> areaTypeRows, List<CategoryRow> categoryRows,
 			List<PerformanceTypeRow> performanceTypeRows) {
+		// One replace at a time. Two imports running together could otherwise leave a mix of both files.
+		areaTypes.lockTable();
 		performanceTypes.deleteAllInBatch();
 		categories.deleteAllInBatch();
 		areaTypes.deleteAllInBatch();

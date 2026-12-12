@@ -13,6 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class ImportJobRepository {
 
 	private static final Duration TIME_TO_LIVE = Duration.ofHours(24);
+	private static final Duration CLAIM_TIME_TO_LIVE = Duration.ofMinutes(5);
 	private final StringRedisTemplate redis;
 	private final JsonMapper json;
 
@@ -26,8 +27,20 @@ public class ImportJobRepository {
 			.map(value -> json.readValue(value, ImportJob.class));
 	}
 
+	public boolean claim(UUID id) {
+		return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(claimKey(id), "", CLAIM_TIME_TO_LIVE));
+	}
+
+	public void release(UUID id) {
+		redis.delete(claimKey(id));
+	}
+
 	private static String key(UUID id) {
 		return "import-job:" + id;
+	}
+
+	private static String claimKey(UUID id) {
+		return key(id) + ":commit";
 	}
 
 }

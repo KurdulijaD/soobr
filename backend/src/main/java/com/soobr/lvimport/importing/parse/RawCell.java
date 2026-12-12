@@ -2,11 +2,19 @@ package com.soobr.lvimport.importing.parse;
 
 public sealed interface RawCell {
 
+	String shown();
+
 	record Blank() implements RawCell {
+
+		@Override
+		public String shown() {
+			return "";
+		}
+
 	}
 
-	// Cleaned and never empty: a cell with only spaces is Blank.
-	record Text(String value) implements RawCell {
+	// As typed, so the validator can still find line breaks.
+	record Text(String shown) implements RawCell {
 	}
 
 	// Text columns use what Excel shows (3, not 3.0).
@@ -14,10 +22,12 @@ public sealed interface RawCell {
 	}
 
 	record Bool(boolean value) implements RawCell {
-	}
 
-	// What Excel shows instead of a value.
-	record FormulaError(String shown) implements RawCell {
+		@Override
+		public String shown() {
+			return value ? "TRUE" : "FALSE";
+		}
+
 	}
 
 }

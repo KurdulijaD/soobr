@@ -27,10 +27,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.apache.poi.poifs.filesystem.FileMagic;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -112,6 +114,10 @@ public class XlsxImportParser {
 			List<Issue> issues) {
 		String sheetName = catalogSheet.getSheetName();
 		Map<String, Integer> columns = columns(catalogSheet, sheet.getRow(0), formatter, issues);
+		Map<String, String> columnLetters = columns.entrySet()
+			.stream()
+			.collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+					column -> CellReference.convertNumToColString(column.getValue())));
 		for (CellRangeAddress merged : sheet.getMergedRegions()) {
 			// Only the first cell of a merged range holds the value; the others read as blank.
 			if (merged.getLastRow() > 0) {
@@ -141,7 +147,7 @@ public class XlsxImportParser {
 				issues.add(new Issue(ROW_HIDDEN, sheetName, excelRow, null,
 						"Row " + excelRow + " is hidden in Excel but will be imported."));
 			}
-			rows.add(new RawRow(excelRow, cells));
+			rows.add(new RawRow(excelRow, cells, columnLetters));
 		}
 		return rows;
 	}
@@ -189,16 +195,18 @@ public class XlsxImportParser {
 		CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
 		return switch (type) {
 			case STRING -> text(cell.getStringCellValue());
-			case NUMERIC -> new RawCell.Num(cell.getNumericCellValue(), formatter.formatCellValue(cell));
+			// A date reads as its text, so a number column rejects it instead of taking the day number Excel stores.
+			case NUMERIC -> DateUtil.isCellDateFormatted(cell) ? new RawCell.Text(formatter.formatCellValue(cell))
+					: new RawCell.Num(cell.getNumericCellValue(), formatter.formatCellValue(cell));
 			case BOOLEAN -> new RawCell.Bool(cell.getBooleanCellValue());
-			case ERROR -> new RawCell.FormulaError(formatter.formatCellValue(cell));
+			// Formulas aren't checked: a broken one reads as the error Excel shows, such as #REF!.
+			case ERROR -> new RawCell.Text(formatter.formatCellValue(cell));
 			default -> new RawCell.Blank();
 		};
 	}
 
 	private static RawCell text(String value) {
-		String cleaned = TextNormalizer.clean(value);
-		return cleaned.isEmpty() ? new RawCell.Blank() : new RawCell.Text(cleaned);
+		return TextNormalizer.clean(value).isEmpty() ? new RawCell.Blank() : new RawCell.Text(value);
 	}
 
 	private static Issue issueAt(IssueCode code, String sheetName, int rowIndex, int columnIndex, String message) {

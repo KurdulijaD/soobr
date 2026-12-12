@@ -126,7 +126,7 @@ class ImportControllerTest {
 	@Test
 	void aFailedCommitKeepsTheOldCatalogAndLeavesTheJobValid() {
 		commit(upload(smallCatalog()));
-		// Nothing is validated yet, so the unique index on the name is what stops this file.
+		// Duplicates aren't checked yet, so the unique index on the name is what stops this file.
 		UUID id = upload(workbook()
 			.sheet("Area Types", row("name"), row("Archiv"), row("ARCHIV"))
 			.sheet("Categories", row("name", "cleaning_area_type"))

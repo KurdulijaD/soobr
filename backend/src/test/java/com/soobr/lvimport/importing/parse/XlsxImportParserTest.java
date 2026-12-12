@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.soobr.lvimport.importing.parse.RawCell.Blank;
 import com.soobr.lvimport.importing.parse.RawCell.Bool;
-import com.soobr.lvimport.importing.parse.RawCell.FormulaError;
 import com.soobr.lvimport.importing.parse.RawCell.Num;
 import com.soobr.lvimport.importing.parse.RawCell.Text;
 import com.soobr.lvimport.importing.report.Issue;
@@ -55,7 +54,7 @@ class XlsxImportParserTest {
 
 		assertThat(workbook.issues()).isEmpty();
 		assertThat(workbook.rows(PERFORMANCE_TYPES).getFirst().cells()).containsOnly(
-				entry("name", new Text("Staubsaugen")),
+				entry("name", new Text("  Staubsaugen ")),
 				entry("cleaning_category", new Text("Boden")),
 				entry("cleaning_schedule", new Blank()),
 				entry("active", new Bool(false)),
@@ -74,7 +73,7 @@ class XlsxImportParserTest {
 
 		assertThat(workbook.rows(AREA_TYPES).getFirst().cell("name")).isEqualTo(new Text("Büro"));
 		assertThat(workbook.rows(PERFORMANCE_TYPES)).extracting(row -> row.cell("estimated_duration_minutes"))
-			.containsExactly(new Num(15, "15"), new FormulaError("#DIV/0!"));
+			.containsExactly(new Num(15, "15"), new Text("#DIV/0!"));
 	}
 
 	@Test

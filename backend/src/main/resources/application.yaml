@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: lvimport
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/lvimport}
+    username: ${DB_USERNAME:user}
+    password: ${DB_PASSWORD:password}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true

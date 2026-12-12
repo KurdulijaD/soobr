@@ -1,24 +1,39 @@
-# Compiled class file
-*.class
+# Repository-wide rules. Build output and tool caches are ignored in
+# backend/.gitignore (Gradle, Java IDEs) and frontend/.gitignore (Node, Vite).
 
-# Log file
+### Operating system files ###
+.DS_Store
+Thumbs.db
+desktop.ini
+
+### IDEs and editors (IDE opened at the repository root) ###
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/*
+!.vscode/extensions.json
+*.sw?
+
+### Local environment files ###
+.env
+.env.*
+!.env.example
+
+### Claude Code personal settings ###
+**/.claude/settings.local.json
+
+### Lock files Excel and LibreOffice create while a sample workbook is open ###
+~$*
+.~lock.*#
+
+### Logs, JVM crash logs and heap dumps ###
 *.log
+hs_err_pid*
+replay_pid*
+*.hprof
 
-# BlueJ files
-*.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
-*.jar
-*.war
-*.nar
-*.ear
+### Archives ###
 *.zip
 *.tar.gz
 *.rar
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
-replay_pid*

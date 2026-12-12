@@ -1,8 +1,10 @@
 package com.soobr.lvimport.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.soobr.lvimport.TestcontainersConfiguration;
+import com.soobr.lvimport.catalog.CatalogService.AreaTypeRow;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
 import org.hibernate.SessionFactory;
@@ -13,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
@@ -34,6 +37,9 @@ class CatalogControllerTest {
 
 	@Autowired
 	private EntityManagerFactory entityManagerFactory;
+
+	@Autowired
+	private CatalogService catalogService;
 
 	@BeforeEach
 	void startWithAnEmptyCatalog() {
@@ -94,6 +100,19 @@ class CatalogControllerTest {
 		assertThat(mvc.get().uri("/api/area-types")).hasStatusOk();
 
 		assertThat(statistics.getPrepareStatementCount()).isEqualTo(3);
+	}
+
+	// An import's validation stops this first. Here the database refuses it after the old catalog is deleted.
+	@Test
+	void aFailedReplaceKeepsTheOldCatalog() {
+		saveSmallCatalog();
+
+		assertThatThrownBy(() -> catalogService.replaceCatalog(
+				List.of(new AreaTypeRow("Lager"), new AreaTypeRow("LAGER")), List.of(), List.of()))
+			.isInstanceOf(DataIntegrityViolationException.class);
+
+		assertThat(mvc.get().uri("/api/area-types")).bodyJson()
+			.extractingPath("$[*].name").asArray().containsExactly("Archiv", "Büro", "Küche");
 	}
 
 	// Saved out of display order, so the tests prove the sorting.

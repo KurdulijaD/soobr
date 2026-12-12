@@ -123,6 +123,21 @@ class ImportControllerTest {
 			.extractingPath("$[*].name").asArray().containsExactly("Archiv", "Büro");
 	}
 
+	// Every reference here points to a sheet further down the file.
+	@Test
+	void aReferenceCanPointToASheetLaterInTheFile() {
+		UUID id = upload(workbook()
+			.sheet("Performance Types", row("name", "cleaning_category"), row("Staubsaugen", "Boden"))
+			.sheet("Categories", row("name", "cleaning_area_type"), row("Boden", "Büro"))
+			.sheet("Area Types", row("name"), row("Büro"))
+			.bytes());
+
+		commit(id);
+
+		assertThat(mvc.get().uri("/api/area-types")).bodyJson()
+			.extractingPath("$[0].categories[0].performanceTypes[0].name").isEqualTo("Staubsaugen");
+	}
+
 	@Test
 	void aFileWithErrorsIsNotImported() {
 		commit(upload(smallCatalog()));

@@ -3,6 +3,7 @@ package com.soobr.lvimport.importing.validate;
 import static com.soobr.lvimport.importing.parse.CatalogSheet.AREA_TYPES;
 import static com.soobr.lvimport.importing.parse.CatalogSheet.CATEGORIES;
 import static com.soobr.lvimport.importing.parse.CatalogSheet.PERFORMANCE_TYPES;
+import static com.soobr.lvimport.importing.report.IssueCode.DUPLICATE;
 import static com.soobr.lvimport.importing.report.IssueCode.INVALID_BOOLEAN;
 import static com.soobr.lvimport.importing.report.IssueCode.INVALID_CHARACTERS;
 import static com.soobr.lvimport.importing.report.IssueCode.INVALID_CODE;
@@ -11,8 +12,10 @@ import static com.soobr.lvimport.importing.report.IssueCode.MISSING_RECOMMENDED;
 import static com.soobr.lvimport.importing.report.IssueCode.NOT_A_NUMBER;
 import static com.soobr.lvimport.importing.report.IssueCode.OUT_OF_RANGE;
 import static com.soobr.lvimport.importing.report.IssueCode.REQUIRED;
+import static com.soobr.lvimport.importing.report.IssueCode.ROW_HIDDEN;
 import static com.soobr.lvimport.importing.report.IssueCode.SHEET_MISSING;
 import static com.soobr.lvimport.importing.report.IssueCode.TOO_LONG;
+import static com.soobr.lvimport.importing.report.IssueCode.UNKNOWN_REFERENCE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -29,6 +32,7 @@ import com.soobr.lvimport.importing.parse.RawCell.Text;
 import com.soobr.lvimport.importing.parse.RawRow;
 import com.soobr.lvimport.importing.parse.RawWorkbook;
 import com.soobr.lvimport.importing.report.Issue;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -57,6 +61,10 @@ class CatalogValidatorTest {
 					"cleaning_schedule", new Text("WEEKLY"), "active", new Bool(true),
 					"estimated_duration_minutes", new Num(15, "15"))));
 
+	private final Map<CatalogSheet, List<Map<String, RawCell>>> addedRows = new EnumMap<>(CatalogSheet.class);
+
+	private final List<Issue> parserIssues = new ArrayList<>();
+
 	@Test
 	void aValidRowGivesItsValuesAndNoIssues() {
 		ValidationResult result = validate();
@@ -72,6 +80,8 @@ class CatalogValidatorTest {
 	void valuesAreReadTheWayPeopleTypeThem() {
 		set(CATEGORIES, "name", new Text("  Boden  "));
 		set(CATEGORIES, "code", new Text("boden"));
+		set(CATEGORIES, "cleaning_area_type", new Text("BÜRO"));
+		set(PERFORMANCE_TYPES, "cleaning_category", new Text("boden"));
 		set(PERFORMANCE_TYPES, "cleaning_schedule", new Text("weekly"));
 		set(PERFORMANCE_TYPES, "active", new Text("ja"));
 		set(PERFORMANCE_TYPES, "estimated_duration_minutes", new Text("15"));
@@ -79,18 +89,21 @@ class CatalogValidatorTest {
 		ValidationResult result = validate();
 
 		assertThat(result.issues()).isEmpty();
-		assertThat(result.categories()).containsExactly(new CategoryRow("Boden", "BODEN", 10, "Büro"));
+		assertThat(result.categories()).containsExactly(new CategoryRow("Boden", "BODEN", 10, "BÜRO"));
 		assertThat(result.performanceTypes())
-			.containsExactly(new PerformanceTypeRow("Staubsaugen", "Boden", CleaningSchedule.WEEKLY, true, 15));
+			.containsExactly(new PerformanceTypeRow("Staubsaugen", "boden", CleaningSchedule.WEEKLY, true, 15));
 	}
 
 	@Test
-	void theParsersIssuesAreKept() {
-		Issue missingSheet = new Issue(SHEET_MISSING, "Categories", null, null, "Sheet \"Categories\" not found.");
+	void theParsersWarningsAreKept() {
+		Issue hiddenRow = new Issue(ROW_HIDDEN, "Area Types", 2, null,
+				"Row 2 is hidden in Excel but will be imported.");
+		parserIssues.add(hiddenRow);
 
-		ValidationResult result = validator.validate(new RawWorkbook(Map.of(), List.of(missingSheet)));
+		ValidationResult result = validate();
 
-		assertThat(result.errors()).containsExactly(missingSheet);
+		assertThat(result.issues()).containsExactly(hiddenRow);
+		assertThat(result.areaTypes()).hasSize(1);
 	}
 
 	@Test
@@ -257,12 +270,72 @@ class CatalogValidatorTest {
 			.containsExactly(new PerformanceTypeRow("Staubsaugen", "Boden", null, true, null));
 	}
 
-	// The parser reports the missing column once. The same error on every row would only bury it.
 	@Test
-	void aMissingRequiredColumnIsNotReportedOnEveryRow() {
-		remove(PERFORMANCE_TYPES, "cleaning_category");
+	void rowsAreNotCheckedWhenTheParserFindsAnError() {
+		Issue missingSheet = new Issue(SHEET_MISSING, "Area Types", null, null, "Sheet \"Area Types\" not found.");
+		parserIssues.add(missingSheet);
+		rows.remove(AREA_TYPES);
+
+		ValidationResult result = validate();
+
+		assertThat(result.issues()).containsExactly(missingSheet);
+		assertThat(result.categories()).isEmpty();
+	}
+
+	@Test
+	void aNameCanAppearOnlyOnceInEachSheetIgnoringCase() {
+		addRow(AREA_TYPES, "name", new Text("BÜRO"));
+		addRow(CATEGORIES, "name", new Text("boden"), "code", new Text("FENSTER"));
+		addRow(PERFORMANCE_TYPES, "name", new Text("Staubsaugen"));
+
+		ValidationResult result = validate();
+
+		assertThat(result.issues()).containsExactly(
+				new Issue(DUPLICATE, "Area Types", 3, "A", "\"BÜRO\" is already in row 2."),
+				new Issue(DUPLICATE, "Categories", 3, "A", "\"boden\" is already in row 2."),
+				new Issue(DUPLICATE, "Performance Types", 3, "A", "\"Staubsaugen\" is already in row 2."));
+		assertThat(result.areaTypes()).hasSize(1);
+		assertThat(result.categories()).hasSize(1);
+		assertThat(result.performanceTypes()).hasSize(1);
+	}
+
+	@Test
+	void aCodeCanAppearOnlyOnce() {
+		addRow(CATEGORIES, "name", new Text("Fenster"), "code", new Text("boden"));
+
+		assertThat(issues()).containsExactly(
+				new Issue(DUPLICATE, "Categories", 3, "B", "\"BODEN\" is already in row 2."));
+	}
+
+	@Test
+	void manyCategoriesCanBeWithoutACode() {
+		set(CATEGORIES, "code", new Blank());
+		addRow(CATEGORIES, "name", new Text("Fenster"));
 
 		assertThat(issues()).isEmpty();
+	}
+
+	@Test
+	void anUnknownReferenceIsAnError() {
+		set(CATEGORIES, "cleaning_area_type", new Text("Küche"));
+		set(PERFORMANCE_TYPES, "cleaning_category", new Text("Fenster"));
+
+		ValidationResult result = validate();
+
+		assertThat(result.issues()).containsExactly(
+				new Issue(UNKNOWN_REFERENCE, "Categories", 2, "D", "\"Küche\" is not on the sheet \"Area Types\"."),
+				new Issue(UNKNOWN_REFERENCE, "Performance Types", 2, "B",
+						"\"Fenster\" is not on the sheet \"Categories\"."));
+		assertThat(result.categories()).isEmpty();
+		assertThat(result.performanceTypes()).isEmpty();
+	}
+
+	// The error shows once, on its own row, and not again on every row that refers to it.
+	@Test
+	void aRowWithAnErrorCanStillBeReferenced() {
+		set(CATEGORIES, "code", new Text("KÜCHE"));
+
+		assertThat(issues()).extracting(Issue::code).containsExactly(INVALID_CODE);
 	}
 
 	private void set(CatalogSheet sheet, String column, RawCell cell) {
@@ -273,14 +346,27 @@ class CatalogValidatorTest {
 		rows.get(sheet).remove(column);
 	}
 
+	// A copy of the sheet's first row with some values changed, added below the others.
+	private void addRow(CatalogSheet sheet, Object... columnsAndCells) {
+		Map<String, RawCell> row = new LinkedHashMap<>(rows.get(sheet));
+		row.putAll(cells(columnsAndCells));
+		addedRows.computeIfAbsent(sheet, _ -> new ArrayList<>()).add(row);
+	}
+
 	private List<Issue> issues() {
 		return validate().issues();
 	}
 
 	private ValidationResult validate() {
 		Map<CatalogSheet, List<RawRow>> rowsBySheet = new EnumMap<>(CatalogSheet.class);
-		rows.forEach((sheet, cells) -> rowsBySheet.put(sheet, List.of(new RawRow(2, cells, letters(cells)))));
-		return validator.validate(new RawWorkbook(rowsBySheet, List.of()));
+		rows.forEach((sheet, first) -> {
+			List<RawRow> sheetRows = new ArrayList<>(List.of(new RawRow(2, first, letters(first))));
+			for (Map<String, RawCell> cells : addedRows.getOrDefault(sheet, List.of())) {
+				sheetRows.add(new RawRow(sheetRows.size() + 2, cells, letters(cells)));
+			}
+			rowsBySheet.put(sheet, sheetRows);
+		});
+		return validator.validate(new RawWorkbook(rowsBySheet, parserIssues));
 	}
 
 	private static Map<String, String> letters(Map<String, RawCell> cells) {

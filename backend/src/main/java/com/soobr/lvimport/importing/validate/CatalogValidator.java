@@ -12,7 +12,9 @@ import com.soobr.lvimport.importing.parse.RawRow;
 import com.soobr.lvimport.importing.parse.RawWorkbook;
 import com.soobr.lvimport.importing.report.Issue;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
@@ -20,13 +22,25 @@ import org.springframework.stereotype.Component;
 public class CatalogValidator {
 
 	public ValidationResult validate(RawWorkbook workbook) {
+		// With a missing sheet or column, the row checks would only give follow-up errors.
+		if (!workbook.errors().isEmpty()) {
+			return new ValidationResult(workbook.issues(), List.of(), List.of(), List.of());
+		}
 		List<Issue> issues = new ArrayList<>(workbook.issues());
-		List<AreaTypeRow> areaTypes = rows(workbook, AREA_TYPES, issues, cells -> new AreaTypeRow(cells.text("name")));
+		Map<String, Integer> areaTypeNames = new HashMap<>();
+		Map<String, Integer> categoryNames = new HashMap<>();
+		Map<String, Integer> codes = new HashMap<>();
+		Map<String, Integer> performanceTypeNames = new HashMap<>();
+
+		List<AreaTypeRow> areaTypes = rows(workbook, AREA_TYPES, issues,
+				cells -> new AreaTypeRow(cells.unique("name", cells.text("name"), areaTypeNames)));
 		List<CategoryRow> categories = rows(workbook, CATEGORIES, issues,
-				cells -> new CategoryRow(cells.text("name"), cells.code("code"), cells.integer("sort_order"),
-						cells.text("cleaning_area_type")));
+				cells -> new CategoryRow(cells.unique("name", cells.text("name"), categoryNames),
+						cells.unique("code", cells.code("code"), codes), cells.integer("sort_order"),
+						cells.reference("cleaning_area_type", AREA_TYPES, areaTypeNames)));
 		List<PerformanceTypeRow> performanceTypes = rows(workbook, PERFORMANCE_TYPES, issues,
-				cells -> new PerformanceTypeRow(cells.text("name"), cells.text("cleaning_category"),
+				cells -> new PerformanceTypeRow(cells.unique("name", cells.text("name"), performanceTypeNames),
+						cells.reference("cleaning_category", CATEGORIES, categoryNames),
 						cells.schedule("cleaning_schedule"), cells.active("active"),
 						cells.minutes("estimated_duration_minutes")));
 		return new ValidationResult(issues, areaTypes, categories, performanceTypes);

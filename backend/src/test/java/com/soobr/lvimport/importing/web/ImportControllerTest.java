@@ -124,23 +124,6 @@ class ImportControllerTest {
 	}
 
 	@Test
-	void aFailedCommitKeepsTheOldCatalogAndLeavesTheJobValid() {
-		commit(upload(smallCatalog()));
-		// Duplicates aren't checked yet, so the unique index on the name is what stops this file.
-		UUID id = upload(workbook()
-			.sheet("Area Types", row("name"), row("Archiv"), row("ARCHIV"))
-			.sheet("Categories", row("name", "cleaning_area_type"))
-			.sheet("Performance Types", row("name", "cleaning_category"))
-			.bytes());
-
-		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasFailed();
-
-		assertThat(mvc.get().uri("/api/area-types")).bodyJson()
-			.extractingPath("$[*].name").asArray().containsExactly("Büro", "Küche");
-		assertThat(mvc.get().uri("/api/imports/{id}", id)).bodyJson().extractingPath("$.status").isEqualTo("VALID");
-	}
-
-	@Test
 	void aFileWithErrorsIsNotImported() {
 		commit(upload(smallCatalog()));
 		UUID id = upload(workbook().sheet("Area Types", row("name"), row("Archiv")).bytes());

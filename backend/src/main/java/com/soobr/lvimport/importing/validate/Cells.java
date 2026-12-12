@@ -1,5 +1,6 @@
 package com.soobr.lvimport.importing.validate;
 
+import static com.soobr.lvimport.importing.report.IssueCode.DUPLICATE;
 import static com.soobr.lvimport.importing.report.IssueCode.INVALID_BOOLEAN;
 import static com.soobr.lvimport.importing.report.IssueCode.INVALID_CHARACTERS;
 import static com.soobr.lvimport.importing.report.IssueCode.INVALID_CODE;
@@ -9,6 +10,7 @@ import static com.soobr.lvimport.importing.report.IssueCode.NOT_A_NUMBER;
 import static com.soobr.lvimport.importing.report.IssueCode.OUT_OF_RANGE;
 import static com.soobr.lvimport.importing.report.IssueCode.REQUIRED;
 import static com.soobr.lvimport.importing.report.IssueCode.TOO_LONG;
+import static com.soobr.lvimport.importing.report.IssueCode.UNKNOWN_REFERENCE;
 
 import com.soobr.lvimport.catalog.CleaningSchedule;
 import com.soobr.lvimport.catalog.TextNormalizer;
@@ -149,6 +151,25 @@ final class Cells {
 		if (value == null) {
 			add(INVALID_BOOLEAN, column, quoted(column) + " must be TRUE or FALSE, got \"" + text + "\".");
 			return true;
+		}
+		return value;
+	}
+
+	String unique(String column, String value, Map<String, Integer> seen) {
+		if (value == null) {
+			return null;
+		}
+		Integer first = seen.putIfAbsent(TextNormalizer.key(value), row.excelRow());
+		if (first != null) {
+			add(DUPLICATE, column, "\"" + value + "\" is already in row " + first + ".");
+		}
+		return value;
+	}
+
+	String reference(String column, CatalogSheet target, Map<String, Integer> names) {
+		String value = text(column);
+		if (value != null && !names.containsKey(TextNormalizer.key(value))) {
+			add(UNKNOWN_REFERENCE, column, "\"" + value + "\" is not on the sheet \"" + target.getSheetName() + "\".");
 		}
 		return value;
 	}

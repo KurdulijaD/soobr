@@ -214,6 +214,32 @@ class ImportControllerTest {
 	}
 
 	@Test
+	void aJobCanBeImportedOnlyOnce() {
+		UUID id = upload(smallCatalog());
+		commit(id);
+
+		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatus(HttpStatus.CONFLICT)
+			.bodyJson().extractingPath("$.detail").isEqualTo("This file is already imported.");
+	}
+
+	// As if a first click were still importing when the second one arrives.
+	@Test
+	void aJobThatIsBeingImportedIsNotImportedTwice() {
+		UUID id = upload(smallCatalog());
+		redis.opsForValue().set("import-job:" + id + ":commit", "");
+
+		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatus(HttpStatus.CONFLICT)
+			.bodyJson().extractingPath("$.detail").isEqualTo("This file is being imported right now.");
+		assertThat(mvc.get().uri("/api/area-types")).bodyJson().isEqualTo("[]");
+	}
+
+	@Test
+	void aMalformedIdIsABadRequest() {
+		assertThat(mvc.get().uri("/api/imports/not-a-uuid")).hasStatus(HttpStatus.BAD_REQUEST)
+			.bodyJson().extractingPath("$.detail").isEqualTo("\"not-a-uuid\" is not a valid id.");
+	}
+
+	@Test
 	void committingAnUnknownJobGivesNotFound() {
 		assertThat(mvc.post().uri("/api/imports/{id}/commit", UUID.randomUUID())).hasStatus(HttpStatus.NOT_FOUND);
 	}

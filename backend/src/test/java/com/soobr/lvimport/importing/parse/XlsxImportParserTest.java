@@ -29,6 +29,7 @@ import com.soobr.lvimport.importing.report.Issue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Arrays;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -77,6 +78,17 @@ class XlsxImportParserTest {
 	}
 
 	@Test
+	void aDateIsReadAsExcelShowsIt() {
+		RawWorkbook workbook = parser.parse(workbook()
+			.sheet("Area Types", row("name"), row(LocalDate.of(2026, 9, 1)))
+			.sheet("Categories", row("name", "cleaning_area_type"))
+			.sheet("Performance Types", row("name", "cleaning_category"))
+			.bytes());
+
+		assertThat(workbook.rows(AREA_TYPES).getFirst().cell("name")).isEqualTo(new Text("1.9.2026"));
+	}
+
+	@Test
 	void sheetsAndColumnsAreFoundByNameInAnyOrderAndCase() {
 		RawWorkbook workbook = parser.parse(workbook()
 			.sheet("performance types", row(" Cleaning_Category ", "NAME"), row("Boden", "Staubsaugen"))
@@ -87,6 +99,8 @@ class XlsxImportParserTest {
 		assertThat(workbook.issues()).isEmpty();
 		assertThat(workbook.rows(PERFORMANCE_TYPES).getFirst().cells()).containsOnly(
 				entry("name", new Text("Staubsaugen")), entry("cleaning_category", new Text("Boden")));
+		assertThat(workbook.rows(PERFORMANCE_TYPES).getFirst().columnLetters())
+			.containsOnly(entry("cleaning_category", "A"), entry("name", "B"));
 	}
 
 	@Test

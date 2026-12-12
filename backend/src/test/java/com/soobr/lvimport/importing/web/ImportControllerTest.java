@@ -153,6 +153,22 @@ class ImportControllerTest {
 	}
 
 	@Test
+	void aFileWithAWrongValueIsNotImported() {
+		commit(upload(smallCatalog()));
+		UUID id = upload(workbook()
+			.sheet("Area Types", row("name"), row("Archiv"))
+			.sheet("Categories", row("name", "sort_order", "cleaning_area_type"), row("Regale", "zehn", "Archiv"))
+			.sheet("Performance Types", row("name", "cleaning_category"), row("Abstauben", "Regale"))
+			.bytes());
+
+		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatus(HttpStatus.CONFLICT)
+			.bodyJson().extractingPath("$.detail").isEqualTo(
+					"The file can't be imported: \"sort_order\" must be a number, got \"zehn\".");
+		assertThat(mvc.get().uri("/api/area-types")).bodyJson()
+			.extractingPath("$[*].name").asArray().containsExactly("Büro", "Küche");
+	}
+
+	@Test
 	void committingAnUnknownJobGivesNotFound() {
 		assertThat(mvc.post().uri("/api/imports/{id}/commit", UUID.randomUUID())).hasStatus(HttpStatus.NOT_FOUND);
 	}

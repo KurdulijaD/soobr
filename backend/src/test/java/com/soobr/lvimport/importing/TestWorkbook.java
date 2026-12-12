@@ -3,7 +3,10 @@ package com.soobr.lvimport.importing;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.LocalDate;
 import java.util.function.Consumer;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -12,6 +15,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 public final class TestWorkbook {
 
 	private final XSSFWorkbook workbook = new XSSFWorkbook();
+
+	private CellStyle dateStyle;
 
 	private TestWorkbook() {
 	}
@@ -41,6 +46,11 @@ public final class TestWorkbook {
 					case Number number -> row.createCell(c).setCellValue(number.doubleValue());
 					case Boolean bool -> row.createCell(c).setCellValue(bool);
 					case Formula formula -> row.createCell(c).setCellFormula(formula.expression());
+					case LocalDate date -> {
+						Cell cell = row.createCell(c);
+						cell.setCellValue(date);
+						cell.setCellStyle(dateStyle());
+					}
 					default -> throw new IllegalArgumentException("Unsupported cell value: " + rows[r][c]);
 				}
 			}
@@ -64,6 +74,15 @@ public final class TestWorkbook {
 		catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
+	}
+
+	// Dates as people in Switzerland write them: 1.9.2026.
+	private CellStyle dateStyle() {
+		if (dateStyle == null) {
+			dateStyle = workbook.createCellStyle();
+			dateStyle.setDataFormat(workbook.createDataFormat().getFormat("d.m.yyyy"));
+		}
+		return dateStyle;
 	}
 
 	public record Formula(String expression) {

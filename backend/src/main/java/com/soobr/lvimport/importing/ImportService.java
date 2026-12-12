@@ -1,10 +1,17 @@
 package com.soobr.lvimport.importing;
 
+import static com.soobr.lvimport.importing.parse.CatalogSheet.AREA_TYPES;
+import static com.soobr.lvimport.importing.parse.CatalogSheet.CATEGORIES;
+import static com.soobr.lvimport.importing.parse.CatalogSheet.PERFORMANCE_TYPES;
+import static java.util.Comparator.comparing;
+
 import com.soobr.lvimport.catalog.CatalogService;
 import com.soobr.lvimport.importing.job.ImportJob;
 import com.soobr.lvimport.importing.job.ImportJobRepository;
+import com.soobr.lvimport.importing.parse.RawWorkbook;
 import com.soobr.lvimport.importing.parse.XlsxImportParser;
 import com.soobr.lvimport.importing.report.Issue;
+import com.soobr.lvimport.importing.report.Summary;
 import com.soobr.lvimport.importing.validate.CatalogValidator;
 import com.soobr.lvimport.importing.validate.ValidationResult;
 import java.security.MessageDigest;
@@ -21,13 +28,22 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class ImportService {
 
+	private static final int MAX_ISSUES = 500;
+
 	private final ImportJobRepository jobs;
 	private final XlsxImportParser parser;
 	private final CatalogValidator validator;
 	private final CatalogService catalogService;
 
 	public ImportJob upload(String fileName, byte[] content) {
-		return jobs.save(ImportJob.uploaded(fileName, content, sha256(content)));
+		RawWorkbook workbook = parser.parse(content);
+		ValidationResult result = validator.validate(workbook);
+		int errors = result.errors().size();
+		Summary summary = new Summary(workbook.rows(AREA_TYPES).size(), workbook.rows(CATEGORIES).size(),
+				workbook.rows(PERFORMANCE_TYPES).size(), errors, result.issues().size() - errors);
+		List<Issue> issues = result.issues().stream().sorted(comparing(Issue::severity)).limit(MAX_ISSUES).toList();
+
+		return jobs.save(ImportJob.uploaded(fileName, content, sha256(content), summary, issues));
 	}
 
 	public ImportJob job(UUID id) {

@@ -67,7 +67,11 @@ class ImportControllerTest {
 		UUID id = upload(xlsx);
 
 		assertThat(mvc.get().uri("/api/imports/{id}", id)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-				{ "id": "%s", "fileName": "lv.xlsx", "status": "VALID", "importedAt": null }
+				{
+				  "id": "%s", "fileName": "lv.xlsx", "status": "VALID", "importedAt": null,
+				  "summary": { "areaTypes": 2, "categories": 2, "performanceTypes": 2, "errors": 0, "warnings": 0 },
+				  "issues": []
+				}
 				""".formatted(id));
 		ImportJob job = jobs.findById(id).orElseThrow();
 		assertThat(job.content()).isEqualTo(xlsx);
@@ -81,6 +85,49 @@ class ImportControllerTest {
 
 		assertThat(redis.getExpire("import-job:" + id))
 			.isBetween(Duration.ofHours(24).minusMinutes(1).toSeconds(), Duration.ofHours(24).toSeconds());
+	}
+
+	@Test
+	void aFileWithErrorsIsStoredAsInvalidWithItsReport() {
+		UUID id = upload(workbook()
+			.sheet("Area Types", row("name", "notes"), row("Büro", "2. Stock"))
+			.sheet("Categories", row("name", "cleaning_area_type"), row("Boden", "Küche"))
+			.sheet("Performance Types", row("name", "cleaning_category"), row("Staubsaugen", "Boden"))
+			.bytes());
+
+		var json = assertThat(mvc.get().uri("/api/imports/{id}", id)).hasStatusOk().bodyJson();
+		json.isLenientlyEqualTo("""
+				{
+				  "status": "INVALID",
+				  "summary": { "areaTypes": 1, "categories": 1, "performanceTypes": 1, "errors": 1, "warnings": 1 },
+				  "issues": [
+				    { "severity": "ERROR", "code": "UNKNOWN_REFERENCE", "sheet": "Categories", "row": 2, "column": "B",
+				      "message": "\\"Küche\\" is not on the sheet \\"Area Types\\"." },
+				    { "severity": "WARNING", "code": "COLUMN_IGNORED", "sheet": "Area Types", "row": 1, "column": "B",
+				      "message": "Column \\"notes\\" was ignored." }
+				  ]
+				}
+				""");
+		// The parser found the warning first, but errors are listed first.
+		json.extractingPath("$.issues[*].code").asArray().containsExactly("UNKNOWN_REFERENCE", "COLUMN_IGNORED");
+	}
+
+	@Test
+	void theReportListsAtMost500IssuesButCountsThemAll() {
+		Object[][] categories = new Object[502][];
+		categories[0] = row("name", "cleaning_area_type");
+		for (int i = 1; i < categories.length; i++) {
+			categories[i] = row("Kategorie " + i, "Küche");
+		}
+		UUID id = upload(workbook()
+			.sheet("Area Types", row("name"), row("Büro"))
+			.sheet("Categories", categories)
+			.sheet("Performance Types", row("name", "cleaning_category"))
+			.bytes());
+
+		var json = assertThat(mvc.get().uri("/api/imports/{id}", id)).hasStatusOk().bodyJson();
+		json.extractingPath("$.summary.errors").isEqualTo(501);
+		json.extractingPath("$.issues").asArray().hasSize(500);
 	}
 
 	@Test

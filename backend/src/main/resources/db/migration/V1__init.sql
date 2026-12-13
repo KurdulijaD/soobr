@@ -3,7 +3,6 @@ create table cleaning_area_type (
     name varchar(255) not null
 );
 
--- Unique ignoring case: 'Büro' and 'BÜRO' can't both exist. The stored name keeps its case.
 create unique index ux_area_type_name on cleaning_area_type (lower(name));
 
 create table cleaning_category (

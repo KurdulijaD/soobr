@@ -22,11 +22,6 @@ public class CatalogService {
 	private final CleaningCategoryRepository categories;
 	private final CleaningPerformanceTypeRepository performanceTypes;
 
-	/**
-	 * One query per table, then the tree is built in memory.
-	 * REPEATABLE_READ gives the three queries one snapshot: a re-import that commits between them can't mix the old
-	 * catalog with the new one.
-	 */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public List<AreaTypeView> readTree() {
 		List<CleaningAreaType> areaTypeRows = areaTypes.findAllByOrderByNameAsc();
@@ -45,7 +40,6 @@ public class CatalogService {
 			.toList();
 	}
 
-	/** Replaces the whole catalog in one transaction: if anything fails, the old one stays. */
 	@Transactional
 	public void replaceCatalog(List<AreaTypeRow> areaTypeRows, List<CategoryRow> categoryRows,
 			List<PerformanceTypeRow> performanceTypeRows) {
@@ -55,7 +49,6 @@ public class CatalogService {
 		categories.deleteAllInBatch();
 		areaTypes.deleteAllInBatch();
 
-		// References are looked up by key, so a category that says "küche" lands in "Küche".
 		Map<String, CleaningAreaType> areaTypeByKey = new HashMap<>();
 		for (AreaTypeRow row : areaTypeRows) {
 			areaTypeByKey.put(TextNormalizer.key(row.name()), areaTypes.save(new CleaningAreaType(row.name())));
@@ -84,7 +77,6 @@ public class CatalogService {
 				performanceType.getEstimatedDurationMinutes());
 	}
 
-	// References are names, as in the file. replaceCatalog turns them into foreign keys.
 	public record AreaTypeRow(String name) {
 	}
 

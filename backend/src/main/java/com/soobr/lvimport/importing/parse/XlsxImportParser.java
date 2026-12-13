@@ -4,6 +4,7 @@ import static com.soobr.lvimport.importing.report.IssueCode.COLUMN_DUPLICATE;
 import static com.soobr.lvimport.importing.report.IssueCode.COLUMN_IGNORED;
 import static com.soobr.lvimport.importing.report.IssueCode.COLUMN_MISSING;
 import static com.soobr.lvimport.importing.report.IssueCode.FILE_EMPTY;
+import static com.soobr.lvimport.importing.report.IssueCode.FILE_TOO_LARGE;
 import static com.soobr.lvimport.importing.report.IssueCode.FILE_UNREADABLE;
 import static com.soobr.lvimport.importing.report.IssueCode.MERGED_CELLS;
 import static com.soobr.lvimport.importing.report.IssueCode.NO_DATA;
@@ -28,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.zip.ZipInputStream;
 import org.apache.poi.poifs.filesystem.FileMagic;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -47,6 +49,10 @@ public class XlsxImportParser {
 
 	static final int MAX_DATA_ROWS = 5_000;
 
+	// POI builds the whole workbook in memory, which can take 30 times its unzipped size.
+	// A file at the row limit unzips to about 6 MB.
+	static final long MAX_UNZIPPED_BYTES = 20L * 1024 * 1024;
+
 	public RawWorkbook parse(byte[] file) {
 		if (file.length == 0) {
 			return unreadable(FILE_EMPTY, "The file is empty.");
@@ -63,6 +69,10 @@ public class XlsxImportParser {
 
 		Workbook workbook;
 		try {
+			if (unzippedSize(file) > MAX_UNZIPPED_BYTES) {
+				return unreadable(FILE_TOO_LARGE,
+						"The file holds too much data. A sheet can have at most " + MAX_DATA_ROWS + " rows.");
+			}
 			workbook = new XSSFWorkbook(new ByteArrayInputStream(file));
 		}
 		catch (IOException | RuntimeException e) {
@@ -78,6 +88,17 @@ public class XlsxImportParser {
 		}
 	}
 
+	// skip() unzips and throws the bytes away, so measuring needs no memory and stops one byte past the limit.
+	private static long unzippedSize(byte[] file) throws IOException {
+		long size = 0;
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(file))) {
+			while (size <= MAX_UNZIPPED_BYTES && zip.getNextEntry() != null) {
+				size += zip.skip(MAX_UNZIPPED_BYTES + 1 - size);
+			}
+		}
+		return size;
+	}
+
 	private static RawWorkbook read(Workbook workbook) {
 		DataFormatter formatter = new DataFormatter(Locale.ROOT);
 		List<Issue> issues = new ArrayList<>();
@@ -85,7 +106,7 @@ public class XlsxImportParser {
 		List<String> sheetNames = new ArrayList<>();
 		for (Sheet sheet : workbook) {
 			sheetNames.add(sheet.getSheetName());
-			// A second sheet with the same name, such as "Area  Types" next to "Area Types", is ignored.
+			// A second sheet with the same name is ignored.
 			Optional<CatalogSheet> catalogSheet = CatalogSheet.named(sheet.getSheetName())
 				.filter(found -> !rowsBySheet.containsKey(found));
 			if (catalogSheet.isPresent()) {
@@ -126,7 +147,6 @@ public class XlsxImportParser {
 			}
 		}
 		List<RawRow> rows = new ArrayList<>();
-		// getLastRowNum() also counts rows that only carry formatting. They read as blank and are skipped.
 		for (int r = 1; r <= sheet.getLastRowNum(); r++) {
 			Row row = sheet.getRow(r);
 			if (row == null) {
@@ -195,11 +215,9 @@ public class XlsxImportParser {
 		CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
 		return switch (type) {
 			case STRING -> text(cell.getStringCellValue());
-			// A date reads as its text, so a number column rejects it instead of taking the day number Excel stores.
 			case NUMERIC -> DateUtil.isCellDateFormatted(cell) ? new RawCell.Text(formatter.formatCellValue(cell))
 					: new RawCell.Num(cell.getNumericCellValue(), formatter.formatCellValue(cell));
 			case BOOLEAN -> new RawCell.Bool(cell.getBooleanCellValue());
-			// Formulas aren't checked: a broken one reads as the error Excel shows, such as #REF!.
 			case ERROR -> new RawCell.Text(formatter.formatCellValue(cell));
 			default -> new RawCell.Blank();
 		};

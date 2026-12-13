@@ -18,7 +18,8 @@ services:
   redis:
     image: redis:8.6
     # Writes every change to disk, so pending uploads survive a Redis restart.
-    command: ["redis-server", "--appendonly", "yes"]
+    # At 512 MB, the uploads closest to expiry are dropped first, so a flood of uploads can't fill the memory.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "volatile-ttl"]
     volumes:
       - redis-data:/data
     healthcheck:

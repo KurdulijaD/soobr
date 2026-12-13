@@ -168,7 +168,8 @@ class CatalogValidatorTest {
 
 	static Stream<Arguments> notNumbers() {
 		return Stream.of(arguments(new Text("3 min"), "3 min"), arguments(new Text("3,5"), "3,5"),
-				arguments(new Text("1.9.2026"), "1.9.2026"), arguments(new Bool(true), "TRUE"));
+				arguments(new Text("1.9.2026"), "1.9.2026"), arguments(new Text("NaN"), "NaN"),
+				arguments(new Text("5d"), "5d"), arguments(new Bool(true), "TRUE"));
 	}
 
 	@Test

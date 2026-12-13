@@ -9,6 +9,7 @@ import static com.soobr.lvimport.importing.report.IssueCode.COLUMN_DUPLICATE;
 import static com.soobr.lvimport.importing.report.IssueCode.COLUMN_IGNORED;
 import static com.soobr.lvimport.importing.report.IssueCode.COLUMN_MISSING;
 import static com.soobr.lvimport.importing.report.IssueCode.FILE_EMPTY;
+import static com.soobr.lvimport.importing.report.IssueCode.FILE_TOO_LARGE;
 import static com.soobr.lvimport.importing.report.IssueCode.FILE_UNREADABLE;
 import static com.soobr.lvimport.importing.report.IssueCode.MERGED_CELLS;
 import static com.soobr.lvimport.importing.report.IssueCode.NO_DATA;
@@ -31,6 +32,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
@@ -233,6 +236,23 @@ class XlsxImportParserTest {
 					+ "workbook. Save it as .xlsx without a password and upload it again."));
 		assertThat(parser.parse(Arrays.copyOf(xlsx, 100)).issues()).extracting(Issue::code)
 			.containsExactly(FILE_UNREADABLE);
+	}
+
+	@Test
+	void aFileThatUnzipsToMoreThanTheLimitIsAnError() throws IOException {
+		// Each entry is under the limit; only together are they too large.
+		ByteArrayOutputStream file = new ByteArrayOutputStream();
+		try (ZipOutputStream zip = new ZipOutputStream(file)) {
+			byte[] megabyte = new byte[1024 * 1024];
+			for (int sheet = 1; sheet <= 3; sheet++) {
+				zip.putNextEntry(new ZipEntry("xl/worksheets/sheet" + sheet + ".xml"));
+				for (long size = 0; size <= XlsxImportParser.MAX_UNZIPPED_BYTES / 3; size += megabyte.length) {
+					zip.write(megabyte);
+				}
+			}
+		}
+
+		assertThat(parser.parse(file.toByteArray()).issues()).extracting(Issue::code).containsExactly(FILE_TOO_LARGE);
 	}
 
 	private static byte[] oldExcelFile() throws IOException {

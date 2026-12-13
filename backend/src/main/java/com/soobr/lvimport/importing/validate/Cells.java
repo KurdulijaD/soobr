@@ -20,6 +20,7 @@ import com.soobr.lvimport.importing.parse.RawRow;
 import com.soobr.lvimport.importing.report.Issue;
 import com.soobr.lvimport.importing.report.IssueCode;
 import com.soobr.lvimport.importing.report.Severity;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -177,7 +178,8 @@ final class Cells {
 	// Rounded: the database stores whole numbers.
 	private Integer number(String column, RawCell cell) {
 		try {
-			double number = cell instanceof RawCell.Num(double value, _) ? value : Double.parseDouble(clean(cell));
+			double number = cell instanceof RawCell.Num(double value, _) ? value
+					: new BigDecimal(clean(cell)).doubleValue();
 			return Math.toIntExact(Math.round(number));
 		}
 		catch (NumberFormatException e) {

@@ -77,7 +77,7 @@ flowchart LR
   F -. structure errors .-> REP
 ```
 
-- **File and structure:** not an .xlsx, empty, a missing sheet or column, a duplicate column, merged cells, more than 5,000 rows in a sheet. When one of these is found, rows aren't checked, so the report isn't flooded with follow-up errors.
+- **File and structure:** not an .xlsx, empty, more than 20 MB once unzipped, a missing sheet or column, a duplicate column, merged cells, more than 5,000 rows in a sheet. When one of these is found, rows aren't checked, so the report isn't flooded with follow-up errors.
 - **Cells:** a missing required value, text over 255 characters or with a line break, a malformed code, a number that isn't a number or is out of range, an unknown schedule, a value that isn't true or false.
 - **Across rows:** a name or code that appears twice, a reference to an area type or category that isn't in the file.
 - **Warnings:** an ignored sheet or column (often a typo in the header), a hidden row (it is still imported), a missing schedule or duration.
@@ -87,7 +87,7 @@ The report lists errors first and shows at most 500 issues. The counts include a
 ## Import
 
 - The upload stores the file and its report. Import checks those same bytes again, so what you saw is what gets imported.
-- Pending uploads are kept in Redis for 24 hours, so abandoned ones expire on their own. Redis saves to disk, so a restart keeps them.
+- Pending uploads are kept in Redis for 24 hours, so abandoned ones expire on their own. Redis saves to disk, so a restart keeps them. Redis is capped at 512 MB; when it's full, the uploads closest to expiry are dropped first.
 - Import replaces the whole catalog in one transaction. If anything fails, the old catalog stays.
 - An upload can be imported once. A second click gets 409, also while the first import is still running.
 - Two imports at the same moment run one after the other, so the catalog is never a mix of two files.
@@ -152,6 +152,7 @@ Names are unique through indexes on `lower(name)`, so `Büro` and `BÜRO` can't 
 - **No warning** for suspicious durations (600 minutes) or for dates typed into text columns.
 - **No "did you mean …?"** suggestions for unknown references.
 - **No import history.** A failed import leaves the upload ready to try again, and an older upload can still be imported after a newer one.
+- **No login.** Anyone who can reach port 8080 can replace the catalog. A real deployment would sit behind the product's login, with imports allowed only for admins.
 - **No Swagger UI.**
 - **No browser end-to-end tests and no load tests.**
 

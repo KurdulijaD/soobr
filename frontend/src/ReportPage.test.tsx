@@ -1,8 +1,15 @@
-import { render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, it } from 'vitest'
-import type { ImportJob } from './api'
+import { afterEach, expect, it, vi } from 'vitest'
+import { commitImport, type ImportJob } from './api'
 import { ImportReport } from './ReportPage'
+
+vi.mock('./api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./api')>()),
+  commitImport: vi.fn(),
+}))
+
+afterEach(cleanup)
 
 const invalidJob: ImportJob = {
   id: '6f1c2e7a-0d4b-4a59-9a43-6f3f2b8d1c55',
@@ -31,4 +38,29 @@ it('disables the Import button when the report has errors', () => {
   )
 
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Import' }).disabled).toBe(true)
+})
+
+it('asks before replacing the catalog', async () => {
+  const validJob: ImportJob = {
+    ...invalidJob,
+    status: 'VALID',
+    summary: { areaTypes: 4, categories: 12, performanceTypes: 38, errors: 0, warnings: 0 },
+    issues: [],
+  }
+  render(
+    <MemoryRouter>
+      <ImportReport job={validJob} />
+    </MemoryRouter>,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+
+  expect(screen.getByText(/^This replaces/).textContent).toBe(
+    'This replaces the current catalog with 4 area types, 12 categories and 38 performance types.',
+  )
+  expect(commitImport).not.toHaveBeenCalled()
+
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Replace catalog' })))
+
+  expect(commitImport).toHaveBeenCalledWith(validJob.id)
 })

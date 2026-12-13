@@ -11,7 +11,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-/** Builds an .xlsx in memory: {@code workbook().sheet("Area Types", row("name"), row("Büro")).bytes()}. */
+/** Builds an .xlsx in memory: {@code workbook().sheet("Area Types", row("Name"), row("Büro")).bytes()}. */
 public final class TestWorkbook {
 
 	private final XSSFWorkbook workbook = new XSSFWorkbook();

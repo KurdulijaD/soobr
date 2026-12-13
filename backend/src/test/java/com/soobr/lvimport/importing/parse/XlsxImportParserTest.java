@@ -46,69 +46,69 @@ class XlsxImportParserTest {
 	@Test
 	void cellsAreReadWithTheirType() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name"), row("Büro"))
-			.sheet("Categories", row("name", "cleaning_area_type"), row("Boden", "Büro"))
+			.sheet("Area Types", row("Name"), row("Büro"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"), row("Boden", "Büro"))
 			.sheet("Performance Types",
-					row("name", "cleaning_category", "cleaning_schedule", "active", "estimated_duration_minutes"),
+					row("Name", "Cleaning Category", "Cleaning Schedule", "Active", "Estimated Duration Minutes"),
 					row("  Staubsaugen ", "Boden", "   ", false, 3.0))
 			.bytes());
 
 		assertThat(workbook.issues()).isEmpty();
 		assertThat(workbook.rows(PERFORMANCE_TYPES).getFirst().cells()).containsOnly(
-				entry("name", new Text("  Staubsaugen ")),
-				entry("cleaning_category", new Text("Boden")),
-				entry("cleaning_schedule", new Blank()),
-				entry("active", new Bool(false)),
-				entry("estimated_duration_minutes", new Num(3, "3")));
+				entry("Name", new Text("  Staubsaugen ")),
+				entry("Cleaning Category", new Text("Boden")),
+				entry("Cleaning Schedule", new Blank()),
+				entry("Active", new Bool(false)),
+				entry("Estimated Duration Minutes", new Num(3, "3")));
 	}
 
 	@Test
 	void aFormulaIsReadByItsSavedResult() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name"), row(formula("\"Bü\"&\"ro\"")))
-			.sheet("Categories", row("name", "cleaning_area_type"), row("Boden", "Büro"))
-			.sheet("Performance Types", row("name", "cleaning_category", "estimated_duration_minutes"),
+			.sheet("Area Types", row("Name"), row(formula("\"Bü\"&\"ro\"")))
+			.sheet("Categories", row("Name", "Cleaning Area Type"), row("Boden", "Büro"))
+			.sheet("Performance Types", row("Name", "Cleaning Category", "Estimated Duration Minutes"),
 					row("Staubsaugen", "Boden", formula("10+5")),
 					row("Fenster putzen", "Boden", formula("1/0")))
 			.bytes());
 
-		assertThat(workbook.rows(AREA_TYPES).getFirst().cell("name")).isEqualTo(new Text("Büro"));
-		assertThat(workbook.rows(PERFORMANCE_TYPES)).extracting(row -> row.cell("estimated_duration_minutes"))
+		assertThat(workbook.rows(AREA_TYPES).getFirst().cell("Name")).isEqualTo(new Text("Büro"));
+		assertThat(workbook.rows(PERFORMANCE_TYPES)).extracting(row -> row.cell("Estimated Duration Minutes"))
 			.containsExactly(new Num(15, "15"), new Text("#DIV/0!"));
 	}
 
 	@Test
 	void aDateIsReadAsExcelShowsIt() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name"), row(LocalDate.of(2026, 9, 1)))
-			.sheet("Categories", row("name", "cleaning_area_type"))
-			.sheet("Performance Types", row("name", "cleaning_category"))
+			.sheet("Area Types", row("Name"), row(LocalDate.of(2026, 9, 1)))
+			.sheet("Categories", row("Name", "Cleaning Area Type"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"))
 			.bytes());
 
-		assertThat(workbook.rows(AREA_TYPES).getFirst().cell("name")).isEqualTo(new Text("1.9.2026"));
+		assertThat(workbook.rows(AREA_TYPES).getFirst().cell("Name")).isEqualTo(new Text("1.9.2026"));
 	}
 
 	@Test
 	void sheetsAndColumnsAreFoundByNameInAnyOrderAndCase() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("performance types", row(" Cleaning_Category ", "NAME"), row("Boden", "Staubsaugen"))
-			.sheet("CATEGORIES", row("cleaning_area_type", "name"), row("Büro", "Boden"))
-			.sheet("Area Types", row("name"), row("Büro"))
+			.sheet("performance types", row(" cleaning CATEGORY ", "NAME"), row("Boden", "Staubsaugen"))
+			.sheet("CATEGORIES", row("Cleaning Area Type", "Name"), row("Büro", "Boden"))
+			.sheet("Area Types", row("Name"), row("Büro"))
 			.bytes());
 
 		assertThat(workbook.issues()).isEmpty();
 		assertThat(workbook.rows(PERFORMANCE_TYPES).getFirst().cells()).containsOnly(
-				entry("name", new Text("Staubsaugen")), entry("cleaning_category", new Text("Boden")));
+				entry("Name", new Text("Staubsaugen")), entry("Cleaning Category", new Text("Boden")));
 		assertThat(workbook.rows(PERFORMANCE_TYPES).getFirst().columnLetters())
-			.containsOnly(entry("cleaning_category", "A"), entry("name", "B"));
+			.containsOnly(entry("Cleaning Category", "A"), entry("Name", "B"));
 	}
 
 	@Test
 	void rowsThatOnlyCarryFormattingAreSkipped() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name"), row("Büro"), row(), row("Küche"))
-			.sheet("Categories", row("name", "cleaning_area_type"))
-			.sheet("Performance Types", row("name", "cleaning_category"))
+			.sheet("Area Types", row("Name"), row("Büro"), row(), row("Küche"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"))
 			.edit(excel -> {
 				CellStyle yellow = excel.createCellStyle();
 				yellow.setFillForegroundColor(IndexedColors.YELLOW.getIndex());
@@ -127,9 +127,9 @@ class XlsxImportParserTest {
 	@Test
 	void aHiddenRowIsReadWithAWarning() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name"), row("Büro"), row("Küche"))
-			.sheet("Categories", row("name", "cleaning_area_type"))
-			.sheet("Performance Types", row("name", "cleaning_category"))
+			.sheet("Area Types", row("Name"), row("Büro"), row("Küche"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"))
 			.edit(excel -> excel.getSheet("Area Types").getRow(2).setZeroHeight(true))
 			.bytes());
 
@@ -141,12 +141,12 @@ class XlsxImportParserTest {
 	@Test
 	void aMissingSheetOrColumnIsAnError() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name"), row("Büro"))
-			.sheet("Performance Types", row("name"), row("Staubsaugen"))
+			.sheet("Area Types", row("Name"), row("Büro"))
+			.sheet("Performance Types", row("Name"), row("Staubsaugen"))
 			.bytes());
 
 		assertThat(workbook.errors()).extracting(Issue::code, Issue::message).containsExactly(
-				tuple(COLUMN_MISSING, "Performance Types: column \"cleaning_category\" is missing."),
+				tuple(COLUMN_MISSING, "Performance Types: column \"Cleaning Category\" is missing."),
 				tuple(SHEET_MISSING,
 						"Sheet \"Categories\" not found. Sheets in this file: Area Types, Performance Types."));
 	}
@@ -154,36 +154,36 @@ class XlsxImportParserTest {
 	@Test
 	void anExtraSheetOrColumnIsIgnoredWithAWarning() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name", "Bemerkung"), row("Büro", "2. Stock"))
-			.sheet("Categories", row("name", "cleaning_area_type"))
-			.sheet("Performance Types", row("name", "cleaning_category"))
+			.sheet("Area Types", row("Name", "Bemerkung"), row("Büro", "2. Stock"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"))
 			.sheet("Notizen", row("Bis Freitag fertig"))
 			.bytes());
 
 		assertThat(workbook.issues()).containsExactly(
 				new Issue(COLUMN_IGNORED, "Area Types", 1, "B", "Column \"Bemerkung\" was ignored."),
 				new Issue(SHEET_IGNORED, "Notizen", null, null, "Sheet \"Notizen\" was ignored."));
-		assertThat(workbook.rows(AREA_TYPES).getFirst().cells()).containsOnlyKeys("name");
+		assertThat(workbook.rows(AREA_TYPES).getFirst().cells()).containsOnlyKeys("Name");
 	}
 
 	@Test
 	void aColumnTwiceIsAnError() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name", "Name"), row("Büro", "Küche"))
-			.sheet("Categories", row("name", "cleaning_area_type"))
-			.sheet("Performance Types", row("name", "cleaning_category"))
+			.sheet("Area Types", row("Name", "name"), row("Büro", "Küche"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"))
 			.bytes());
 
 		assertThat(workbook.issues()).containsExactly(new Issue(COLUMN_DUPLICATE, "Area Types", 1, "B",
-				"Column \"name\" appears twice (A1 and B1)."));
+				"Column \"Name\" appears twice (A1 and B1)."));
 	}
 
 	@Test
 	void mergedCellsInTheDataAreAnError() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name"), row("Büro"))
-			.sheet("Categories", row("name", "cleaning_area_type"), row("Boden", "Büro"), row("Fenster", null))
-			.sheet("Performance Types", row("name", "cleaning_category"))
+			.sheet("Area Types", row("Name"), row("Büro"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"), row("Boden", "Büro"), row("Fenster", null))
+			.sheet("Performance Types", row("Name", "Cleaning Category"))
 			.edit(excel -> excel.getSheet("Categories").addMergedRegion(CellRangeAddress.valueOf("B2:B3")))
 			.bytes());
 
@@ -194,15 +194,15 @@ class XlsxImportParserTest {
 	@Test
 	void moreRowsThanTheLimitIsAnError() {
 		Object[][] areaTypes = new Object[XlsxImportParser.MAX_DATA_ROWS + 2][];
-		areaTypes[0] = row("name");
+		areaTypes[0] = row("Name");
 		for (int r = 1; r < areaTypes.length; r++) {
 			areaTypes[r] = row("Raum " + r);
 		}
 
 		RawWorkbook workbook = parser.parse(workbook()
 			.sheet("Area Types", areaTypes)
-			.sheet("Categories", row("name", "cleaning_area_type"))
-			.sheet("Performance Types", row("name", "cleaning_category"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"))
 			.bytes());
 
 		assertThat(workbook.issues()).extracting(Issue::code).containsExactly(TOO_MANY_ROWS);
@@ -212,9 +212,9 @@ class XlsxImportParserTest {
 	@Test
 	void aFileWithoutDataRowsIsAnError() {
 		RawWorkbook workbook = parser.parse(workbook()
-			.sheet("Area Types", row("name"))
-			.sheet("Categories", row("name", "cleaning_area_type"))
-			.sheet("Performance Types", row("name", "cleaning_category"))
+			.sheet("Area Types", row("Name"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"))
 			.bytes());
 
 		assertThat(workbook.issues())
@@ -223,7 +223,7 @@ class XlsxImportParserTest {
 
 	@Test
 	void aFileThatIsNotAnXlsxIsAnError() throws IOException {
-		byte[] xlsx = workbook().sheet("Area Types", row("name"), row("Büro")).bytes();
+		byte[] xlsx = workbook().sheet("Area Types", row("Name"), row("Büro")).bytes();
 
 		assertThat(parser.parse(new byte[0]).issues()).extracting(Issue::code).containsExactly(FILE_EMPTY);
 		assertThat(parser.parse("name\nBüro".getBytes(StandardCharsets.UTF_8)).issues()).extracting(Issue::code)

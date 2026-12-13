@@ -90,9 +90,9 @@ class ImportControllerTest {
 	@Test
 	void aFileWithErrorsIsStoredAsInvalidWithItsReport() {
 		UUID id = upload(workbook()
-			.sheet("Area Types", row("name", "notes"), row("Büro", "2. Stock"))
-			.sheet("Categories", row("name", "cleaning_area_type"), row("Boden", "Küche"))
-			.sheet("Performance Types", row("name", "cleaning_category"), row("Staubsaugen", "Boden"))
+			.sheet("Area Types", row("Name", "notes"), row("Büro", "2. Stock"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"), row("Boden", "Küche"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"), row("Staubsaugen", "Boden"))
 			.bytes());
 
 		var json = assertThat(mvc.get().uri("/api/imports/{id}", id)).hasStatusOk().bodyJson();
@@ -115,14 +115,14 @@ class ImportControllerTest {
 	@Test
 	void theReportListsAtMost500IssuesButCountsThemAll() {
 		Object[][] categories = new Object[502][];
-		categories[0] = row("name", "cleaning_area_type");
+		categories[0] = row("Name", "Cleaning Area Type");
 		for (int i = 1; i < categories.length; i++) {
 			categories[i] = row("Kategorie " + i, "Küche");
 		}
 		UUID id = upload(workbook()
-			.sheet("Area Types", row("name"), row("Büro"))
+			.sheet("Area Types", row("Name"), row("Büro"))
 			.sheet("Categories", categories)
-			.sheet("Performance Types", row("name", "cleaning_category"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"))
 			.bytes());
 
 		var json = assertThat(mvc.get().uri("/api/imports/{id}", id)).hasStatusOk().bodyJson();
@@ -161,9 +161,9 @@ class ImportControllerTest {
 
 		// Büro again: the old rows are deleted before the new ones are inserted, so the unique names don't clash.
 		commit(upload(workbook()
-			.sheet("Area Types", row("name"), row("Archiv"), row("Büro"))
-			.sheet("Categories", row("name", "cleaning_area_type"), row("Regale", "Archiv"))
-			.sheet("Performance Types", row("name", "cleaning_category"), row("Abstauben", "Regale"))
+			.sheet("Area Types", row("Name"), row("Archiv"), row("Büro"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"), row("Regale", "Archiv"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"), row("Abstauben", "Regale"))
 			.bytes()));
 
 		assertThat(mvc.get().uri("/api/area-types")).bodyJson()
@@ -174,9 +174,9 @@ class ImportControllerTest {
 	@Test
 	void aReferenceCanPointToASheetLaterInTheFile() {
 		UUID id = upload(workbook()
-			.sheet("Performance Types", row("name", "cleaning_category"), row("Staubsaugen", "Boden"))
-			.sheet("Categories", row("name", "cleaning_area_type"), row("Boden", "Büro"))
-			.sheet("Area Types", row("name"), row("Büro"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"), row("Staubsaugen", "Boden"))
+			.sheet("Categories", row("Name", "Cleaning Area Type"), row("Boden", "Büro"))
+			.sheet("Area Types", row("Name"), row("Büro"))
 			.bytes());
 
 		commit(id);
@@ -188,7 +188,7 @@ class ImportControllerTest {
 	@Test
 	void aFileWithErrorsIsNotImported() {
 		commit(upload(smallCatalog()));
-		UUID id = upload(workbook().sheet("Area Types", row("name"), row("Archiv")).bytes());
+		UUID id = upload(workbook().sheet("Area Types", row("Name"), row("Archiv")).bytes());
 
 		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatus(HttpStatus.CONFLICT)
 			.bodyJson().extractingPath("$.detail").isEqualTo(
@@ -201,14 +201,14 @@ class ImportControllerTest {
 	void aFileWithAWrongValueIsNotImported() {
 		commit(upload(smallCatalog()));
 		UUID id = upload(workbook()
-			.sheet("Area Types", row("name"), row("Archiv"))
-			.sheet("Categories", row("name", "sort_order", "cleaning_area_type"), row("Regale", "zehn", "Archiv"))
-			.sheet("Performance Types", row("name", "cleaning_category"), row("Abstauben", "Regale"))
+			.sheet("Area Types", row("Name"), row("Archiv"))
+			.sheet("Categories", row("Name", "Sort Order", "Cleaning Area Type"), row("Regale", "zehn", "Archiv"))
+			.sheet("Performance Types", row("Name", "Cleaning Category"), row("Abstauben", "Regale"))
 			.bytes());
 
 		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatus(HttpStatus.CONFLICT)
 			.bodyJson().extractingPath("$.detail").isEqualTo(
-					"The file can't be imported: \"sort_order\" must be a number, got \"zehn\".");
+					"The file can't be imported: \"Sort Order\" must be a number, got \"zehn\".");
 		assertThat(mvc.get().uri("/api/area-types")).bodyJson()
 			.extractingPath("$[*].name").asArray().containsExactly("Büro", "Küche");
 	}
@@ -260,12 +260,12 @@ class ImportControllerTest {
 	// Küche is referenced as "küche": references match ignoring case.
 	private static byte[] smallCatalog() {
 		return workbook()
-			.sheet("Area Types", row("name"), row("Büro"), row("Küche"))
-			.sheet("Categories", row("name", "code", "sort_order", "cleaning_area_type"),
+			.sheet("Area Types", row("Name"), row("Büro"), row("Küche"))
+			.sheet("Categories", row("Name", "Code", "Sort Order", "Cleaning Area Type"),
 					row("Boden", "BODEN", 10, "Büro"),
 					row("Geschirr", null, null, "küche"))
 			.sheet("Performance Types",
-					row("name", "cleaning_category", "cleaning_schedule", "active", "estimated_duration_minutes"),
+					row("Name", "Cleaning Category", "Cleaning Schedule", "Active", "Estimated Duration Minutes"),
 					row("Staubsaugen", "Boden", "WEEKLY", true, 15),
 					row("Spülmaschine leeren", "Geschirr", "DAILY", true, 10))
 			.bytes();

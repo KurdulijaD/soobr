@@ -33,16 +33,16 @@ public class CatalogValidator {
 		Map<String, Integer> performanceTypeNames = new HashMap<>();
 
 		List<AreaTypeRow> areaTypes = rows(workbook, AREA_TYPES, issues,
-				cells -> new AreaTypeRow(cells.unique("name", cells.text("name"), areaTypeNames)));
+				cells -> new AreaTypeRow(cells.unique("Name", cells.text("Name"), areaTypeNames)));
 		List<CategoryRow> categories = rows(workbook, CATEGORIES, issues,
-				cells -> new CategoryRow(cells.unique("name", cells.text("name"), categoryNames),
-						cells.unique("code", cells.code("code"), codes), cells.integer("sort_order"),
-						cells.reference("cleaning_area_type", AREA_TYPES, areaTypeNames)));
+				cells -> new CategoryRow(cells.unique("Name", cells.text("Name"), categoryNames),
+						cells.unique("Code", cells.code("Code"), codes), cells.integer("Sort Order"),
+						cells.reference("Cleaning Area Type", AREA_TYPES, areaTypeNames)));
 		List<PerformanceTypeRow> performanceTypes = rows(workbook, PERFORMANCE_TYPES, issues,
-				cells -> new PerformanceTypeRow(cells.unique("name", cells.text("name"), performanceTypeNames),
-						cells.reference("cleaning_category", CATEGORIES, categoryNames),
-						cells.schedule("cleaning_schedule"), cells.active("active"),
-						cells.minutes("estimated_duration_minutes")));
+				cells -> new PerformanceTypeRow(cells.unique("Name", cells.text("Name"), performanceTypeNames),
+						cells.reference("Cleaning Category", CATEGORIES, categoryNames),
+						cells.schedule("Cleaning Schedule"), cells.active("Active"),
+						cells.minutes("Estimated Duration Minutes")));
 		return new ValidationResult(issues, areaTypes, categories, performanceTypes);
 	}
 

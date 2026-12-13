@@ -11,12 +11,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum CatalogSheet {
 
-	AREA_TYPES("Area Types", List.of(required("name"))),
+	AREA_TYPES("Area Types", List.of(required("Name"))),
 	CATEGORIES("Categories",
-			List.of(required("name"), optional("code"), optional("sort_order"), required("cleaning_area_type"))),
+			List.of(required("Name"), optional("Code"), optional("Sort Order"), required("Cleaning Area Type"))),
 	PERFORMANCE_TYPES("Performance Types",
-			List.of(required("name"), required("cleaning_category"), optional("cleaning_schedule"),
-					optional("active"), optional("estimated_duration_minutes")));
+			List.of(required("Name"), required("Cleaning Category"), optional("Cleaning Schedule"),
+					optional("Active"), optional("Estimated Duration Minutes")));
 
 	private final String sheetName;
 
@@ -29,7 +29,7 @@ public enum CatalogSheet {
 
 	public Optional<Column> column(String header) {
 		String key = key(header);
-		return columns.stream().filter(column -> column.name().equals(key)).findFirst();
+		return columns.stream().filter(column -> key(column.name()).equals(key)).findFirst();
 	}
 
 	private static String key(String name) {

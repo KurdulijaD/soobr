@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
-import { commitImport, type ImportJob } from './api'
-import { ImportReport } from './ReportPage'
+import { commitImport, type ImportJob } from './importApi'
+import ImportReport from './ImportReport'
 
-vi.mock('./api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./api')>()),
+vi.mock('./importApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./importApi')>()),
   commitImport: vi.fn(),
 }))
 

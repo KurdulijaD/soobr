@@ -1,7 +1,7 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
-import CatalogPage from './CatalogPage'
-import ReportPage from './ReportPage'
-import UploadPage from './UploadPage'
+import CatalogPage from './catalog/CatalogPage'
+import ReportPage from './importing/ReportPage'
+import UploadPage from './importing/UploadPage'
 
 export default function App() {
   return (

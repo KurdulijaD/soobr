@@ -1,39 +1,8 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { commitImport, getImportJob, type ImportJob, type Issue } from './api'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { commitImport, type ImportJob, type Issue } from './importApi'
 
-export default function ReportPage() {
-  const { id } = useParams()
-  const [job, setJob] = useState<ImportJob>()
-  const [error, setError] = useState<string>()
-
-  useEffect(() => {
-    // Ignores a late answer if the id changed in the meantime.
-    let ignore = false
-    getImportJob(id!).then(
-      (loaded) => {
-        if (!ignore) setJob(loaded)
-      },
-      (e: Error) => {
-        if (!ignore) setError(e.message)
-      },
-    )
-    return () => {
-      ignore = true
-    }
-  }, [id])
-
-  return (
-    <>
-      <h1>Import report</h1>
-      {error && <p className="alert">{error}</p>}
-      {!error && !job && <p>Loading…</p>}
-      {job && <ImportReport job={job} />}
-    </>
-  )
-}
-
-export function ImportReport({ job }: { job: ImportJob }) {
+export default function ImportReport({ job }: { job: ImportJob }) {
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
   const [importing, setImporting] = useState(false)

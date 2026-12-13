@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { uploadFile } from './api'
+import { uploadFile } from './importApi'
 
 export default function UploadPage() {
   const navigate = useNavigate()

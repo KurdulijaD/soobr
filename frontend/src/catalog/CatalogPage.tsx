@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getAreaTypes, type AreaType, type CleaningSchedule } from './api'
+import { getAreaTypes, type AreaType, type CleaningSchedule } from './catalogApi'
 
 export default function CatalogPage() {
   const [areaTypes, setAreaTypes] = useState<AreaType[]>()

@@ -173,7 +173,7 @@ Backend (Java 25, Spring Boot 4.2, Gradle):
 
 ```
 cd backend
-./gradlew bootRun    # starts Postgres and Redis from backend/compose.yaml
+./gradlew bootRun    # also starts Postgres and Redis from the root compose.yaml
 ./gradlew build      # the tests use Testcontainers, so Docker must be running
 ```
 

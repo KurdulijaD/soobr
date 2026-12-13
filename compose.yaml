@@ -7,6 +7,9 @@ services:
       POSTGRES_DB: lvimport
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
+    # For ./gradlew bootRun. Docker picks a free port on localhost.
+    ports:
+      - "127.0.0.1::5432"
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
@@ -20,6 +23,8 @@ services:
     # Writes every change to disk, so pending uploads survive a Redis restart.
     # At 512 MB, the uploads closest to expiry are dropped first, so a flood of uploads can't fill the memory.
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "volatile-ttl"]
+    ports:
+      - "127.0.0.1::6379"
     volumes:
       - redis-data:/data
     healthcheck:

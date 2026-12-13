@@ -5,6 +5,13 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/lvimport}
     username: ${DB_USERNAME:user}
     password: ${DB_PASSWORD:password}
+  # bootRun starts only Postgres and Redis, as a separate project, so its data stays apart from the full app's.
+  docker:
+    compose:
+      file: ../compose.yaml
+      arguments: "--project-name=lvimport-dev"
+      start:
+        arguments: [postgres, redis]
   jpa:
     hibernate:
       ddl-auto: validate

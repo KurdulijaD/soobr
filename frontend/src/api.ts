@@ -31,12 +31,6 @@ export interface ImportJob {
   issues: Issue[]
 }
 
-export interface CommitResult {
-  areaTypes: number
-  categories: number
-  performanceTypes: number
-}
-
 export interface PerformanceType {
   id: number
   name: string
@@ -69,7 +63,7 @@ export function getImportJob(id: string): Promise<ImportJob> {
   return request(`/api/imports/${encodeURIComponent(id)}`)
 }
 
-export function commitImport(id: string): Promise<CommitResult> {
+export function commitImport(id: string): Promise<ImportJob> {
   return request(`/api/imports/${encodeURIComponent(id)}/commit`, { method: 'POST' })
 }
 

@@ -10,9 +10,7 @@ import com.soobr.lvimport.catalog.CleaningCategoryRepository;
 import com.soobr.lvimport.catalog.CleaningPerformanceTypeRepository;
 import com.soobr.lvimport.importing.job.ImportJob;
 import com.soobr.lvimport.importing.job.ImportJobRepository;
-import java.security.MessageDigest;
 import java.time.Duration;
-import java.util.HexFormat;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,7 +59,7 @@ class ImportControllerTest {
 	}
 
 	@Test
-	void uploadStoresTheFileByteForByteAsAValidJob() throws Exception {
+	void uploadStoresTheFileByteForByteAsAValidJob() {
 		byte[] xlsx = smallCatalog();
 
 		UUID id = upload(xlsx);
@@ -75,8 +73,6 @@ class ImportControllerTest {
 				""".formatted(id));
 		ImportJob job = jobs.findById(id).orElseThrow();
 		assertThat(job.content()).isEqualTo(xlsx);
-		assertThat(job.sha256())
-			.isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(xlsx)));
 	}
 
 	@Test
@@ -134,20 +130,22 @@ class ImportControllerTest {
 	void commitImportsTheFileAndTheTreeShowsIt() {
 		UUID id = upload(smallCatalog());
 
-		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatusOk().bodyJson().isEqualTo("""
-				{ "areaTypes": 2, "categories": 2, "performanceTypes": 2 }
-				""");
+		assertThat(mvc.post().uri("/api/imports/{id}/commit", id)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+				{ "id": "%s", "status": "IMPORTED" }
+				""".formatted(id));
 
 		assertThat(mvc.get().uri("/api/area-types")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
 				[
 				  { "name": "Büro", "categories": [
 				    { "name": "Boden", "code": "BODEN", "sortOrder": 10, "performanceTypes": [
-				      { "name": "Staubsaugen", "cleaningSchedule": "WEEKLY", "active": true, "estimatedDurationMinutes": 15 }
+				      { "name": "Staubsaugen", "cleaningSchedule": "WEEKLY", "active": true,
+				        "estimatedDurationMinutes": 15 }
 				    ] }
 				  ] },
 				  { "name": "Küche", "categories": [
 				    { "name": "Geschirr", "code": null, "sortOrder": null, "performanceTypes": [
-				      { "name": "Spülmaschine leeren", "cleaningSchedule": "DAILY", "active": true, "estimatedDurationMinutes": 10 }
+				      { "name": "Spülmaschine leeren", "cleaningSchedule": "DAILY", "active": true,
+				        "estimatedDurationMinutes": 10 }
 				    ] }
 				  ] }
 				]

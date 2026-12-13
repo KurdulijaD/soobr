@@ -1,6 +1,5 @@
 package com.soobr.lvimport.importing.web;
 
-import com.soobr.lvimport.importing.CommitResult;
 import com.soobr.lvimport.importing.ImportService;
 import com.soobr.lvimport.importing.job.ImportJob;
 import java.io.IOException;
@@ -36,8 +35,8 @@ class ImportController {
 	}
 
 	@PostMapping("/{id}/commit")
-	CommitResult commit(@PathVariable UUID id) {
-		return imports.commit(id);
+	ImportJobView commit(@PathVariable UUID id) {
+		return ImportJobView.from(imports.commit(id));
 	}
 
 }

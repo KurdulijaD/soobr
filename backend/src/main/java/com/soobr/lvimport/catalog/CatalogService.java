@@ -24,7 +24,8 @@ public class CatalogService {
 
 	/**
 	 * One query per table, then the tree is built in memory.
-	 * REPEATABLE_READ gives the three queries one snapshot: a re-import that commits between them can't mix the old catalog with the new one.
+	 * REPEATABLE_READ gives the three queries one snapshot: a re-import that commits between them can't mix the old
+	 * catalog with the new one.
 	 */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public List<AreaTypeView> readTree() {

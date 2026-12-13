@@ -14,7 +14,8 @@ public final class TextNormalizer {
 	}
 
 	/**
-	 * The value to validate, show and store: same letters and same case as in the file, without the invisible differences.
+	 * The value to validate, show and store: same letters and same case as in the file, without the invisible
+	 * differences.
 	 */
 	public static String clean(String raw) {
 		String text = Normalizer.normalize(raw, Normalizer.Form.NFC);

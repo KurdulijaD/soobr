@@ -64,15 +64,18 @@ class CatalogControllerTest {
 				  { "name": "Büro", "categories": [
 				    { "name": "Fenster", "code": null, "sortOrder": 10, "performanceTypes": [] },
 				    { "name": "Boden", "code": "BODEN", "sortOrder": 20, "performanceTypes": [
-				      { "name": "Feucht wischen", "cleaningSchedule": null, "active": false, "estimatedDurationMinutes": null },
-				      { "name": "Staubsaugen", "cleaningSchedule": "WEEKLY", "active": true, "estimatedDurationMinutes": 15 }
+				      { "name": "Feucht wischen", "cleaningSchedule": null, "active": false,
+				        "estimatedDurationMinutes": null },
+				      { "name": "Staubsaugen", "cleaningSchedule": "WEEKLY", "active": true,
+				        "estimatedDurationMinutes": 15 }
 				    ] },
 				    { "name": "Entsorgung", "code": "ENTSORGUNG", "sortOrder": 20, "performanceTypes": [] },
 				    { "name": "Abfall", "code": null, "sortOrder": null, "performanceTypes": [] }
 				  ] },
 				  { "name": "Küche", "categories": [
 				    { "name": "Geschirr", "code": null, "sortOrder": 1, "performanceTypes": [
-				      { "name": "Spülmaschine leeren", "cleaningSchedule": "DAILY", "active": true, "estimatedDurationMinutes": 10 }
+				      { "name": "Spülmaschine leeren", "cleaningSchedule": "DAILY", "active": true,
+				        "estimatedDurationMinutes": 10 }
 				    ] }
 				  ] }
 				]

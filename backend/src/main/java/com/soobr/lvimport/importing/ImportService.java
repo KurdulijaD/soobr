@@ -15,9 +15,6 @@ import com.soobr.lvimport.importing.report.Issue;
 import com.soobr.lvimport.importing.report.Summary;
 import com.soobr.lvimport.importing.validate.CatalogValidator;
 import com.soobr.lvimport.importing.validate.ValidationResult;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +41,7 @@ public class ImportService {
 				workbook.rows(PERFORMANCE_TYPES).size(), errors, result.issues().size() - errors);
 		List<Issue> issues = result.issues().stream().sorted(comparing(Issue::severity)).limit(MAX_ISSUES).toList();
 
-		return jobs.save(ImportJob.uploaded(fileName, content, sha256(content), summary, issues));
+		return jobs.save(ImportJob.uploaded(fileName, content, summary, issues));
 	}
 
 	public ImportJob job(UUID id) {
@@ -53,7 +50,7 @@ public class ImportService {
 					"Import job " + id + " does not exist or has expired."));
 	}
 
-	public CommitResult commit(UUID id) {
+	public ImportJob commit(UUID id) {
 		if (!jobs.claim(id)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "This file is being imported right now.");
 		}
@@ -65,9 +62,9 @@ public class ImportService {
 		}
 	}
 
-	// Postgres and Redis can't commit together, so the job is marked IMPORTED only after the catalog transaction has committed.
-	// If the import fails, the job stays VALID and can be tried again.
-	private CommitResult importJob(UUID id) {
+	// Postgres and Redis can't commit together, so the job is marked IMPORTED only after the catalog transaction
+	// has committed. If the import fails, the job stays VALID and can be tried again.
+	private ImportJob importJob(UUID id) {
 		ImportJob job = job(id);
 		if (job.status() == ImportStatus.IMPORTED) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "This file is already imported.");
@@ -81,18 +78,7 @@ public class ImportService {
 		}
 
 		catalogService.replaceCatalog(result.areaTypes(), result.categories(), result.performanceTypes());
-		jobs.save(job.imported());
-		return new CommitResult(result.areaTypes().size(), result.categories().size(),
-				result.performanceTypes().size());
-	}
-
-	private static String sha256(byte[] content) {
-		try {
-			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-		}
-		catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException("Every Java runtime has SHA-256", e);
-		}
+		return jobs.save(job.imported());
 	}
 
 }

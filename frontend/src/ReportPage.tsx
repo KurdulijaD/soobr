@@ -35,19 +35,13 @@ export default function ReportPage() {
 
 export function ImportReport({ job }: { job: ImportJob }) {
   const navigate = useNavigate()
+  const [confirming, setConfirming] = useState(false)
   const [importing, setImporting] = useState(false)
   const [error, setError] = useState<string>()
   const { summary } = job
   const notShown = summary.errors + summary.warnings - job.issues.length
 
   async function handleImport() {
-    const confirmed = window.confirm(
-      `This replaces the current catalog with ${summary.areaTypes} area types, ` +
-        `${summary.categories} categories and ${summary.performanceTypes} performance types.`,
-    )
-    if (!confirmed) {
-      return
-    }
     setImporting(true)
     setError(undefined)
     try {
@@ -114,9 +108,31 @@ export function ImportReport({ job }: { job: ImportJob }) {
         {notShown > 0 && <p className="muted">and {notShown} more</p>}
       </div>
       {job.status === 'INVALID' && <p>Fix the errors in the file and upload it again.</p>}
-      <button type="button" disabled={job.status !== 'VALID' || importing} onClick={handleImport}>
-        {importing ? 'Importing…' : 'Import'}
-      </button>
+      {confirming ? (
+        <div className="card confirm">
+          <p>
+            This replaces the current catalog with {summary.areaTypes} area types, {summary.categories} categories
+            and {summary.performanceTypes} performance types.
+          </p>
+          <button type="button" disabled={importing} onClick={handleImport}>
+            {importing ? 'Importing…' : 'Replace catalog'}
+          </button>
+          {/* The Import button is gone now, so focus moves here instead of being lost. */}
+          <button
+            type="button"
+            className="secondary"
+            disabled={importing}
+            autoFocus
+            onClick={() => setConfirming(false)}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button type="button" disabled={job.status !== 'VALID'} onClick={() => setConfirming(true)}>
+          Import
+        </button>
+      )}
       {error && <p className="alert">{error}</p>}
     </>
   )
